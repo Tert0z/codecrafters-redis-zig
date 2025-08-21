@@ -2,6 +2,7 @@ const serialize = @import("serialize.zig");
 const message = @import("commands.zig");
 const std = @import("std");
 const net = std.net;
+const parser = @import("parser.zig");
 
 pub fn main() !void {
     const stdout = std.io.getStdOut().writer();
@@ -14,19 +15,25 @@ pub fn main() !void {
         .reuse_address = true,
     });
     defer listener.deinit();
+    var gpa = std.heap.GeneralPurposeAllocator(.{}).init;
 
     while (true) {
-        const connection = try listener.accept();
+        var connection = try listener.accept();
 
         try stdout.print("accepted new connection\n", .{});
 
-        var buffer: [100]u8 = undefined;
-        _ = try connection.stream.read(&buffer);
+        while (true) {
 
-        const streamWritter = connection.stream.writer();
-        try serialize.serialize(streamWritter, message.Pong{});
+            var allocator = std.heap.ArenaAllocator.init(gpa.allocator());
+            defer allocator.deinit();
 
-        connection.stream.close();
+            _ = try parser.parseRequest(allocator.allocator(), connection.stream.reader().any());
+
+            const streamWritter = connection.stream.writer();
+            try serialize.serialize(streamWritter, message.Pong{});
+        }
+
         try stdout.print("closed conneciton\n", .{});
+        connection.stream.close();
     }
 }
