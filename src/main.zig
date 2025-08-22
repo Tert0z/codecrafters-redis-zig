@@ -3,6 +3,7 @@ const message = @import("commands.zig");
 const std = @import("std");
 const net = std.net;
 const parser = @import("parser.zig");
+const client = @import("client.zig");
 
 pub fn main() !void {
     const stdout = std.io.getStdOut().writer();
@@ -17,23 +18,18 @@ pub fn main() !void {
     defer listener.deinit();
     var gpa = std.heap.GeneralPurposeAllocator(.{}).init;
 
+    var pool: std.Thread.Pool = undefined;
+    try pool.init(.{
+        .allocator = gpa.allocator(),
+        .n_jobs = 5,
+    });
+    defer pool.deinit();
+
     while (true) {
-        var connection = try listener.accept();
-
+        const connection = try listener.accept();
         try stdout.print("accepted new connection\n", .{});
-
-        while (true) {
-
-            var allocator = std.heap.ArenaAllocator.init(gpa.allocator());
-            defer allocator.deinit();
-
-            _ = try parser.parseRequest(allocator.allocator(), connection.stream.reader().any());
-
-            const streamWritter = connection.stream.writer();
-            try serialize.serialize(streamWritter, message.Pong{});
-        }
-
-        try stdout.print("closed conneciton\n", .{});
-        connection.stream.close();
+        try pool.spawn(client.ClientHandler.handleRequest, .{
+            client.ClientHandler.init(gpa.allocator(), connection),
+        });
     }
 }
