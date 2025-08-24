@@ -1,8 +1,6 @@
-const serialize = @import("serialize.zig");
-const message = @import("commands.zig");
 const std = @import("std");
 const net = std.net;
-const parser = @import("parser.zig");
+
 const client = @import("client.zig");
 
 pub fn main() !void {

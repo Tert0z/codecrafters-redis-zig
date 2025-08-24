@@ -1,4 +1,3 @@
-
-pub const Pong = struct {
-    a: []const u8 = "PONG",
+pub const SimpleString = struct {
+    msg: []const u8,
 };
